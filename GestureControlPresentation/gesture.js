@@ -60,16 +60,41 @@ export function classifyPosture(landmarks) {
   const ringCurled = isFingerCurled(landmarks, 14, 16);
   const pinkyCurled = isFingerCurled(landmarks, 18, 20);
 
-  // Fist: all four fingers curled and thumb tucked near the palm
+  // Thumbs Up: all four fingers curled, thumb extended upward away from knuckles
+  const thumbDistPalm = dist2D(landmarks[4], landmarks[9]);
+  const thumbDistIndexMcp = dist2D(landmarks[4], landmarks[5]);
+  const thumbDistMcp = dist2D(landmarks[4], landmarks[2]);
+  const thumbIpDistMcp = dist2D(landmarks[3], landmarks[2]);
+  const thumbRise = landmarks[2].y - landmarks[4].y;
+  const thumbSide = Math.abs(landmarks[4].x - landmarks[2].x);
+  const thumbExtendedUp =
+    thumbDistPalm > palmSize * 0.85 &&
+    thumbDistIndexMcp > palmSize * 0.55 &&
+    thumbDistMcp > thumbIpDistMcp * 1.15 &&
+    landmarks[4].y < landmarks[3].y &&
+    landmarks[4].y < landmarks[2].y &&
+    landmarks[4].y < landmarks[5].y &&
+    thumbRise > thumbSide * 0.85;
+
+  // Fist: all four fingers curled and thumb tucked near the palm (not thumbs up)
   const thumbNearPalm = dist2D(landmarks[4], landmarks[9]) < palmSize * 1.05;
-  if (indexCurled && middleCurled && ringCurled && pinkyCurled && thumbNearPalm) {
+  if (indexCurled && middleCurled && ringCurled && pinkyCurled && thumbNearPalm && !thumbExtendedUp) {
     return "FIST";
+  }
+
+  if (indexCurled && middleCurled && ringCurled && pinkyCurled && thumbExtendedUp) {
+    return "THUMBS_UP";
   }
 
   // Index Point: index clearly extended, middle/ring/pinky closed
   const indexDominatesMiddle = dist2D(wrist, landmarks[8]) > dist2D(wrist, landmarks[12]) * 1.15;
   if (indexExt && !middleExt && !ringExt && !pinkyExt && indexDominatesMiddle) {
     return "POINT";
+  }
+
+  // V Sign (Highlighter): index and middle extended, ring and pinky folded
+  if (indexExt && middleExt && !ringExt && !pinkyExt && ringCurled && pinkyCurled) {
+    return "HIGHLIGHT";
   }
 
   // Open Palm: all four main fingers extended
@@ -117,6 +142,15 @@ export class GestureEngine {
       fistGraceMs: 140,
       laserMargin: 0.12,
       laserSmoothing: 0.38,
+      minZoom: 1,
+      maxZoom: 3,
+      zoomSensitivity: 5.5,
+      zoomSmoothing: 0.28,
+      twoHandDeadzone: 0.004,
+      postTwoHandSwipeSuppressMs: 350,
+      thumbsUpHoldMs: 1000,
+      thumbsUpGraceMs: 140,
+      partyCooldownMs: 3000,
       ...options,
     };
 
@@ -124,32 +158,91 @@ export class GestureEngine {
     this.swipeHistory = [];
     this.lastPalmTime = -Infinity;
     this.cooldownUntil = -Infinity;
+    this.twoHandSwipeSuppressUntil = -Infinity;
     this.fistHoldStart = null;
     this.fistLastSeen = -Infinity;
     this.fistAwaitRelease = false;
     this.nonFistSince = -Infinity;
+    this.thumbsUpHoldStart = null;
+    this.thumbsUpLastSeen = -Infinity;
+    this.thumbsUpAwaitRelease = false;
+    this.nonThumbsUpSince = -Infinity;
+    this.partyCooldownUntil = -Infinity;
     this.laserPos = null;
+    this.highlightPos = null;
+    this.zoom = this.config.minZoom;
+    this.zoomTarget = this.config.minZoom;
+    this.prevTwoHandDist = null;
   }
 
   setLocked(locked) {
     this.isLocked = Boolean(locked);
     this.swipeHistory = [];
     this.laserPos = null;
+    this.highlightPos = null;
     this.fistHoldStart = null;
+    this.thumbsUpHoldStart = null;
+    this.prevTwoHandDist = null;
+  }
+
+  resetZoom(immediate = true) {
+    this.zoomTarget = this.config.minZoom;
+    if (immediate) {
+      this.zoom = this.config.minZoom;
+    }
+    this.prevTwoHandDist = null;
+  }
+
+  notifyPartyPopper(nowMs) {
+    this.partyCooldownUntil = Math.max(
+      this.partyCooldownUntil,
+      nowMs + this.config.partyCooldownMs
+    );
+    this.thumbsUpHoldStart = null;
+  }
+
+  _mapMirroredTip(tip, prevPos) {
+    const mx = 1 - tip.x;
+    const my = tip.y;
+    const m = this.config.laserMargin;
+    const tx = clamp((mx - m) / (1 - 2 * m), 0, 1);
+    const ty = clamp((my - m) / (1 - 2 * m), 0, 1);
+
+    if (!prevPos) {
+      return { x: tx, y: ty };
+    }
+    const a = this.config.laserSmoothing;
+    return {
+      x: prevPos.x + (tx - prevPos.x) * a,
+      y: prevPos.y + (ty - prevPos.y) * a,
+    };
+  }
+
+  _stepZoomSmoothing() {
+    this.zoom += (this.zoomTarget - this.zoom) * this.config.zoomSmoothing;
+    if (Math.abs(this.zoom - this.zoomTarget) < 0.002) {
+      this.zoom = this.zoomTarget;
+    }
+    return this.zoom;
   }
 
   update(handsInput, nowMs) {
     const hands = normalizeHandsInput(handsInput);
     const handCount = hands.length;
     const primaryHand = handCount >= 1 ? hands[0] : null;
-    const posture = primaryHand ? classifyPosture(primaryHand) : "NONE";
+    const postures = hands.map((h) => classifyPosture(h));
+    const posture = postures[0] || "NONE";
 
     let swipe = null;
     let lockToggled = false;
     let fistProgress = 0;
+    let thumbsUpProgress = 0;
+    let partyPopper = false;
 
-    // 1. Fist 1-second hold (primary hand)
-    const isFistHoldActive = Boolean(primaryHand) && posture === "FIST";
+    // 1. Fist 1-second hold (single fist or all visible hands are fists)
+    const isFistHoldActive =
+      (handCount === 1 && posture === "FIST") ||
+      (handCount >= 2 && postures.every((p) => p === "FIST"));
 
     if (isFistHoldActive) {
       this.fistLastSeen = nowMs;
@@ -169,6 +262,9 @@ export class GestureEngine {
           this.fistHoldStart = null;
           this.swipeHistory = [];
           this.laserPos = null;
+          this.highlightPos = null;
+          this.thumbsUpHoldStart = null;
+          this.prevTwoHandDist = null;
           fistProgress = 0;
         }
       }
@@ -184,59 +280,150 @@ export class GestureEngine {
       }
     }
 
-    // 2. If locked, ignore swipe and laser
+    // 2. If locked, ignore zoom, highlight, swipe, laser, and thumbs up
     if (this.isLocked) {
       this.swipeHistory = [];
       this.laserPos = null;
+      this.highlightPos = null;
+      this.thumbsUpHoldStart = null;
+      this.prevTwoHandDist = null;
+      const zoom = this._stepZoomSmoothing();
       const label = fistProgress > 0
         ? `UNLOCKING ${Math.round(fistProgress * 100)}%`
         : "LOCKED";
       return {
         posture,
+        postures,
         handCount,
         isLocked: true,
         swipe: null,
         lockToggled,
         fistProgress,
+        thumbsUpProgress: 0,
+        partyPopper: false,
         cooldownProgress: 0,
         laser: null,
+        highlight: null,
+        zoom,
+        isZooming: false,
         label,
       };
     }
 
-    // 3. Laser pointer (single hand index point)
-    if (primaryHand && posture === "POINT") {
+    // 3. Two-hand mode: zoom slide (1x to 3x) and ignore swipes
+    if (handCount >= 2) {
       this.swipeHistory = [];
-      const tip = primaryHand[8];
-      const mx = 1 - tip.x;
-      const my = tip.y;
-      const m = this.config.laserMargin;
-      const tx = clamp((mx - m) / (1 - 2 * m), 0, 1);
-      const ty = clamp((my - m) / (1 - 2 * m), 0, 1);
-
-      if (!this.laserPos) {
-        this.laserPos = { x: tx, y: ty };
-      } else {
-        const a = this.config.laserSmoothing;
-        this.laserPos = {
-          x: this.laserPos.x + (tx - this.laserPos.x) * a,
-          y: this.laserPos.y + (ty - this.laserPos.y) * a,
-        };
-      }
-    } else {
       this.laserPos = null;
+      this.highlightPos = null;
+      this.thumbsUpHoldStart = null;
+      this.twoHandSwipeSuppressUntil = nowMs + this.config.postTwoHandSwipeSuppressMs;
+
+      const c0 = getMirroredPalmCenter(hands[0]);
+      const c1 = getMirroredPalmCenter(hands[1]);
+      const handDist = Math.hypot(c0.x - c1.x, c0.y - c1.y);
+
+      if (!isFistHoldActive) {
+        if (this.prevTwoHandDist !== null) {
+          const deltaDist = handDist - this.prevTwoHandDist;
+          if (Math.abs(deltaDist) > this.config.twoHandDeadzone) {
+            this.zoomTarget = clamp(
+              this.zoomTarget + deltaDist * this.config.zoomSensitivity,
+              this.config.minZoom,
+              this.config.maxZoom
+            );
+          }
+        }
+        this.prevTwoHandDist = handDist;
+      } else {
+        this.prevTwoHandDist = null;
+      }
+
+      const zoom = this._stepZoomSmoothing();
+      let label = `ZOOM ${zoom.toFixed(1)}x`;
+      if (fistProgress > 0) {
+        label = `LOCKING ${Math.round(fistProgress * 100)}%`;
+      }
+
+      return {
+        posture,
+        postures,
+        handCount,
+        isLocked: false,
+        swipe: null,
+        lockToggled,
+        fistProgress,
+        thumbsUpProgress: 0,
+        partyPopper: false,
+        cooldownProgress: 0,
+        laser: null,
+        highlight: null,
+        zoom,
+        isZooming: !isFistHoldActive,
+        label,
+      };
     }
 
-    // 4. Open palm swipe detection
+    // Leaving two-hand mode: reset anchor distance so next two-hand entry is smooth
+    this.prevTwoHandDist = null;
+
+    // 4. Thumbs up 1-second hold for party popper (single hand, 3s cooldown)
+    const inPartyCooldown = nowMs < this.partyCooldownUntil;
+    if (handCount === 1 && posture === "THUMBS_UP" && !inPartyCooldown) {
+      this.thumbsUpLastSeen = nowMs;
+      this.nonThumbsUpSince = -Infinity;
+
+      if (!this.thumbsUpAwaitRelease) {
+        if (this.thumbsUpHoldStart === null) {
+          this.thumbsUpHoldStart = nowMs;
+        }
+        const elapsed = nowMs - this.thumbsUpHoldStart;
+        thumbsUpProgress = clamp(elapsed / this.config.thumbsUpHoldMs, 0, 1);
+
+        if (elapsed >= this.config.thumbsUpHoldMs) {
+          partyPopper = true;
+          this.partyCooldownUntil = nowMs + this.config.partyCooldownMs;
+          this.thumbsUpAwaitRelease = true;
+          this.thumbsUpHoldStart = null;
+          thumbsUpProgress = 0;
+        }
+      }
+    } else {
+      if (this.nonThumbsUpSince === -Infinity) {
+        this.nonThumbsUpSince = nowMs;
+      }
+      if (inPartyCooldown || nowMs - this.thumbsUpLastSeen > this.config.thumbsUpGraceMs) {
+        this.thumbsUpHoldStart = null;
+      }
+      if (this.thumbsUpAwaitRelease && nowMs - this.nonThumbsUpSince >= this.config.thumbsUpGraceMs) {
+        this.thumbsUpAwaitRelease = false;
+      }
+    }
+
+    // 5. Laser pointer (single hand index point) & Highlighter (V sign)
+    if (handCount === 1 && posture === "POINT" && primaryHand) {
+      this.swipeHistory = [];
+      this.laserPos = this._mapMirroredTip(primaryHand[8], this.laserPos);
+      this.highlightPos = null;
+    } else if (handCount === 1 && posture === "HIGHLIGHT" && primaryHand) {
+      this.swipeHistory = [];
+      this.laserPos = null;
+      this.highlightPos = this._mapMirroredTip(primaryHand[8], this.highlightPos);
+    } else {
+      this.laserPos = null;
+      this.highlightPos = null;
+    }
+
+    // 6. Open palm swipe detection (single hand, suppressed briefly after 2-hand view)
     const inSwipeCooldown = nowMs < this.cooldownUntil;
+    const swipeSuppressed = inSwipeCooldown || nowMs < this.twoHandSwipeSuppressUntil;
     const swipeCooldownProgress = inSwipeCooldown
       ? clamp((this.cooldownUntil - nowMs) / this.config.swipeCooldownMs, 0, 1)
       : 0;
 
-    if (primaryHand && posture === "OPEN_PALM") {
+    if (handCount === 1 && posture === "OPEN_PALM" && primaryHand) {
       this.lastPalmTime = nowMs;
 
-      if (!inSwipeCooldown) {
+      if (!swipeSuppressed) {
         const center = getMirroredPalmCenter(primaryHand);
         this.swipeHistory.push({ t: nowMs, x: center.x, y: center.y });
 
@@ -271,20 +458,30 @@ export class GestureEngine {
       this.swipeHistory = [];
     }
 
-    // 5. Status label
+    const zoom = this._stepZoomSmoothing();
+
+    // 7. Status label
     let label = "READY";
-    if (swipe === "next") {
+    if (partyPopper) {
+      label = "PARTY POPPER";
+    } else if (swipe === "next") {
       label = "SWIPE NEXT";
     } else if (swipe === "prev") {
       label = "SWIPE PREV";
     } else if (fistProgress > 0) {
       label = `LOCKING ${Math.round(fistProgress * 100)}%`;
+    } else if (thumbsUpProgress > 0) {
+      label = `PARTY ${Math.round(thumbsUpProgress * 100)}%`;
+    } else if (posture === "HIGHLIGHT") {
+      label = "Highlight";
     } else if (inSwipeCooldown) {
       label = "COOLDOWN";
     } else if (posture === "OPEN_PALM") {
       label = "OPEN PALM";
     } else if (posture === "POINT") {
       label = "LASER POINT";
+    } else if (posture === "THUMBS_UP") {
+      label = inPartyCooldown ? "PARTY COOLDOWN" : "THUMBS UP";
     } else if (posture === "FIST") {
       label = "FIST";
     } else if (posture === "NEUTRAL") {
@@ -295,13 +492,19 @@ export class GestureEngine {
 
     return {
       posture,
+      postures,
       handCount,
       isLocked: false,
       swipe,
       lockToggled,
       fistProgress,
+      thumbsUpProgress,
+      partyPopper,
       cooldownProgress: swipeCooldownProgress,
       laser: this.laserPos ? { ...this.laserPos } : null,
+      highlight: this.highlightPos ? { ...this.highlightPos } : null,
+      zoom,
+      isZooming: false,
       label,
     };
   }

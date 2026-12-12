@@ -33,6 +33,10 @@
           <span>Sample Deck</span>
         </button>
 
+        <button id="btn-reset-zoom" class="btn btn-ghost btn-compact" type="button" title="Reset zoom (0)" disabled>
+          <span id="reset-zoom-label">Reset Zoom</span>
+        </button>
+
         <button id="btn-lock" class="btn btn-ghost" type="button" aria-pressed="false" title="Toggle gesture lock (L)">
           <svg id="icon-lock" class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <rect x="3.25" y="7.25" width="9.5" height="6.5" rx="1"/>
@@ -86,8 +90,20 @@
           <dd>Lock or unlock gestures</dd>
         </div>
         <div class="guide-item">
+          <dt>Two hands apart / together</dt>
+          <dd>Zoom slide in or out (1x–3x)</dd>
+        </div>
+        <div class="guide-item">
+          <dt>V sign (index + middle)</dt>
+          <dd>Orange highlighter stroke (fades in 4s)</dd>
+        </div>
+        <div class="guide-item">
+          <dt>Hold thumbs up (1.0s)</dt>
+          <dd>Party popper confetti (also on last slide)</dd>
+        </div>
+        <div class="guide-item">
           <dt>Keyboard backup</dt>
-          <dd>Arrows / Space, F fullscreen, L lock</dd>
+          <dd>Arrows / Space, F fullscreen, L lock, 0 reset zoom</dd>
         </div>
       </dl>
     </aside>
@@ -95,11 +111,16 @@
     <!-- Main Presentation Stage -->
     <main id="stage-area" class="stage-area" tabindex="-1">
       <div id="slide-frame" class="slide-frame" aria-live="polite">
-        <canvas id="slide-canvas" class="slide-canvas"></canvas>
+        <div id="slide-zoom-layer" class="slide-zoom-layer">
+          <canvas id="slide-canvas" class="slide-canvas"></canvas>
+          <canvas id="highlight-canvas" class="highlight-canvas" aria-hidden="true"></canvas>
+        </div>
         <div id="laser-dot" class="laser-dot" hidden aria-hidden="true"></div>
         <div id="swipe-cue" class="swipe-cue" hidden aria-hidden="true"></div>
         <div id="stage-status" class="stage-status" hidden>Loading presentation...</div>
       </div>
+
+      <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
       <!-- Fullscreen Floating Exit & Counter -->
       <div class="fs-hud" aria-hidden="false">

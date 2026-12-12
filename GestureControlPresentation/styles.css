@@ -198,6 +198,21 @@ button:focus-visible,
   background: var(--paper);
 }
 
+.btn-ghost:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.btn-ghost:disabled:hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn-ghost.is-zoomed {
+  border-color: var(--border-strong);
+  background: var(--paper);
+}
+
 .btn-accent {
   background: var(--accent);
   color: var(--accent-ink);
@@ -244,6 +259,8 @@ button:focus-visible,
   top: 60px;
   right: 20px;
   width: 310px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
   background: var(--paper);
   border: 1px solid var(--ink);
   border-radius: var(--radius);
@@ -335,11 +352,29 @@ button:focus-visible,
   overflow: hidden;
 }
 
+.slide-zoom-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  transform: scale(var(--slide-zoom, 1));
+  will-change: transform;
+}
+
 .slide-canvas {
   display: block;
   width: 100%;
   height: 100%;
   will-change: transform, opacity;
+}
+
+.highlight-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 12;
 }
 
 .slide-canvas.transition-next {
@@ -422,6 +457,15 @@ button:focus-visible,
 
 .stage-status[hidden] {
   display: none;
+}
+
+.confetti-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 26;
 }
 
 /* Bottombar */

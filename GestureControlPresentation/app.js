@@ -18,6 +18,8 @@ const fsCounterEl = document.getElementById("fs-counter");
 const pdfInputEl = document.getElementById("pdf-input");
 const btnUpload = document.getElementById("btn-upload");
 const btnSample = document.getElementById("btn-sample");
+const btnResetZoom = document.getElementById("btn-reset-zoom");
+const resetZoomLabelEl = document.getElementById("reset-zoom-label");
 const btnLock = document.getElementById("btn-lock");
 const lockLabelEl = document.getElementById("lock-label");
 const iconLockEl = document.getElementById("icon-lock");
@@ -30,8 +32,13 @@ const btnFsExit = document.getElementById("btn-fs-exit");
 
 const stageAreaEl = document.getElementById("stage-area");
 const slideFrameEl = document.getElementById("slide-frame");
+const slideZoomLayerEl = document.getElementById("slide-zoom-layer");
 const slideCanvas = document.getElementById("slide-canvas");
 const slideCtx = slideCanvas.getContext("2d", { alpha: false });
+const highlightCanvas = document.getElementById("highlight-canvas");
+const highlightCtx = highlightCanvas.getContext("2d");
+const confettiCanvas = document.getElementById("confetti-canvas");
+const confettiCtx = confettiCanvas.getContext("2d");
 const laserDotEl = document.getElementById("laser-dot");
 const swipeCueEl = document.getElementById("swipe-cue");
 const stageStatusEl = document.getElementById("stage-status");
@@ -70,6 +77,18 @@ let rafId = null;
 let lastVideoTime = -1;
 let isTrackingInitializing = false;
 
+let currentZoom = 1;
+const HIGHLIGHT_FADE_MS = 4000;
+const HIGHLIGHT_FADE_WINDOW_MS = 800;
+const HIGHLIGHT_STROKE_CHUNK_MS = 2000;
+let highlightStrokes = [];
+let activeHighlightStroke = null;
+let highlightRafId = null;
+
+const PARTY_COOLDOWN_MS = 3000;
+let lastPartyPopperAt = -Infinity;
+let confettiRafId = null;
+
 // --- Utility ---
 function formatSlideCounter(page, total) {
   const pad = (n) => String(n).padStart(2, "0");
@@ -103,7 +122,35 @@ function updateLockUI(locked) {
     : '<rect x="3.25" y="7.25" width="9.5" height="6.5" rx="1"/><path d="M5.25 7.25V5.25a2.75 2.75 0 0 1 5.15-1.35"/>';
   if (locked) {
     laserDotEl.hidden = true;
+    activeHighlightStroke = null;
   }
+}
+
+function applyZoom(zoom) {
+  currentZoom = zoom;
+  slideZoomLayerEl.style.setProperty("--slide-zoom", zoom.toFixed(4));
+  const isZoomed = zoom > 1.02;
+  btnResetZoom.disabled = !isZoomed;
+  btnResetZoom.classList.toggle("is-zoomed", isZoomed);
+  resetZoomLabelEl.textContent = isZoomed ? `Reset (${zoom.toFixed(1)}x)` : "Reset Zoom";
+}
+
+function resetZoom(showCue = false) {
+  gestureEngine.resetZoom(true);
+  applyZoom(1);
+  if (showCue) {
+    flashSwipeCue("ZOOM 1.0x");
+  }
+}
+
+function clearHighlighterStrokes() {
+  highlightStrokes = [];
+  activeHighlightStroke = null;
+  if (highlightRafId) {
+    cancelAnimationFrame(highlightRafId);
+    highlightRafId = null;
+  }
+  highlightCtx.clearRect(0, 0, highlightCanvas.width, highlightCanvas.height);
 }
 
 function updateNavUI() {
@@ -164,6 +211,8 @@ async function loadPdfDocument(source, displayName, isSample = false) {
     deckNameEl.textContent = displayName;
     deckNameEl.title = displayName;
     btnSample.hidden = isSample;
+    clearHighlighterStrokes();
+    resetZoom(false);
 
     rebuildSlideDots();
     updateNavUI();
@@ -244,8 +293,12 @@ function goToPage(targetPage, direction = null) {
   const clamped = Math.max(1, Math.min(totalPages, targetPage));
   if (clamped === currentPage) return;
   currentPage = clamped;
+  clearHighlighterStrokes();
   updateNavUI();
   renderCurrentSlide(direction);
+  if (currentPage === totalPages && totalPages > 1) {
+    triggerPartyPopper(performance.now());
+  }
 }
 
 function nextSlide(fromGesture = false) {
@@ -359,7 +412,7 @@ async function createHandLandmarkerInstance() {
         delegate: "GPU",
       },
       runningMode: "VIDEO",
-      numHands: 1,
+      numHands: 2,
       minHandDetectionConfidence: 0.55,
       minHandPresenceConfidence: 0.55,
       minTrackingConfidence: 0.55,
@@ -372,7 +425,7 @@ async function createHandLandmarkerInstance() {
         delegate: "CPU",
       },
       runningMode: "VIDEO",
-      numHands: 1,
+      numHands: 2,
       minHandDetectionConfidence: 0.55,
       minHandPresenceConfidence: 0.55,
       minTrackingConfidence: 0.55,
@@ -412,7 +465,10 @@ function drawMirroredLandmarks(hands, result) {
       const lm = landmarks[i];
       const x = (1 - lm.x) * w;
       const y = lm.y * h;
-      const isIndexTip = i === 8 && result.posture === "POINT" && !result.isLocked;
+      const isIndexTip =
+        i === 8 &&
+        (result.posture === "POINT" || result.posture === "HIGHLIGHT") &&
+        !result.isLocked;
       const isFingerTip = i === 4 || i === 8 || i === 12 || i === 16 || i === 20;
 
       overlayCtx.beginPath();
@@ -423,12 +479,210 @@ function drawMirroredLandmarks(hands, result) {
   }
 }
 
-function applyGestureResult(result) {
+function addHighlightPoint(pt, nowMs) {
+  const sx = 0.5 + (pt.x - 0.5) / currentZoom;
+  const sy = 0.5 + (pt.y - 0.5) / currentZoom;
+
+  if (
+    activeHighlightStroke &&
+    nowMs - activeHighlightStroke.startedAt >= HIGHLIGHT_STROKE_CHUNK_MS &&
+    activeHighlightStroke.points.length > 0
+  ) {
+    const lastPt = activeHighlightStroke.points[activeHighlightStroke.points.length - 1];
+    activeHighlightStroke = {
+      startedAt: nowMs,
+      updatedAt: nowMs,
+      points: [{ x: lastPt.x, y: lastPt.y }],
+    };
+    highlightStrokes.push(activeHighlightStroke);
+  }
+
+  if (!activeHighlightStroke) {
+    activeHighlightStroke = {
+      startedAt: nowMs,
+      updatedAt: nowMs,
+      points: [{ x: sx, y: sy }],
+    };
+    highlightStrokes.push(activeHighlightStroke);
+  } else {
+    const pts = activeHighlightStroke.points;
+    const prev = pts[pts.length - 1];
+    if (!prev || Math.hypot(sx - prev.x, sy - prev.y) >= 0.002) {
+      pts.push({ x: sx, y: sy });
+    }
+    activeHighlightStroke.updatedAt = nowMs;
+  }
+
+  ensureHighlighterLoop();
+}
+
+function renderHighlighterFrame(now) {
+  const rect = slideFrameEl.getBoundingClientRect();
+  const cssW = Math.max(rect.width, 320);
+  const cssH = Math.max(rect.height, 180);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetW = Math.round(cssW * dpr);
+  const targetH = Math.round(cssH * dpr);
+
+  if (highlightCanvas.width !== targetW || highlightCanvas.height !== targetH) {
+    highlightCanvas.width = targetW;
+    highlightCanvas.height = targetH;
+  }
+
+  highlightCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  highlightCtx.clearRect(0, 0, cssW, cssH);
+
+  highlightStrokes = highlightStrokes.filter(
+    (s) => now - s.updatedAt < HIGHLIGHT_FADE_MS
+  );
+
+  if (highlightStrokes.length === 0) {
+    highlightRafId = null;
+    return;
+  }
+
+  const strokeWidth = Math.max(14, cssW * 0.022);
+  highlightCtx.lineCap = "round";
+  highlightCtx.lineJoin = "round";
+  highlightCtx.lineWidth = strokeWidth;
+
+  for (const stroke of highlightStrokes) {
+    const age = now - stroke.updatedAt;
+    const fadeStart = HIGHLIGHT_FADE_MS - HIGHLIGHT_FADE_WINDOW_MS;
+    const fade = age > fadeStart
+      ? Math.max(0, (HIGHLIGHT_FADE_MS - age) / HIGHLIGHT_FADE_WINDOW_MS)
+      : 1;
+    const alpha = 0.38 * fade;
+    const pts = stroke.points;
+    if (pts.length === 0) continue;
+
+    if (pts.length === 1) {
+      highlightCtx.fillStyle = `rgba(232, 93, 4, ${alpha.toFixed(3)})`;
+      highlightCtx.beginPath();
+      highlightCtx.arc(pts[0].x * cssW, pts[0].y * cssH, strokeWidth / 2, 0, Math.PI * 2);
+      highlightCtx.fill();
+      continue;
+    }
+
+    highlightCtx.strokeStyle = `rgba(232, 93, 4, ${alpha.toFixed(3)})`;
+    highlightCtx.beginPath();
+    highlightCtx.moveTo(pts[0].x * cssW, pts[0].y * cssH);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = ((pts[i].x + pts[i + 1].x) / 2) * cssW;
+      const my = ((pts[i].y + pts[i + 1].y) / 2) * cssH;
+      highlightCtx.quadraticCurveTo(pts[i].x * cssW, pts[i].y * cssH, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    highlightCtx.lineTo(last.x * cssW, last.y * cssH);
+    highlightCtx.stroke();
+  }
+
+  highlightRafId = requestAnimationFrame(renderHighlighterFrame);
+}
+
+function ensureHighlighterLoop() {
+  if (!highlightRafId) {
+    highlightRafId = requestAnimationFrame(renderHighlighterFrame);
+  }
+}
+
+function triggerPartyPopper(nowMs = performance.now()) {
+  if (nowMs - lastPartyPopperAt < PARTY_COOLDOWN_MS) {
+    return false;
+  }
+  lastPartyPopperAt = nowMs;
+  gestureEngine.notifyPartyPopper(nowMs);
+
+  cancelAnimationFrame(confettiRafId);
+  const rect = stageAreaEl.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(rect.width, 300);
+  const height = Math.max(rect.height, 240);
+  confettiCanvas.width = Math.round(width * dpr);
+  confettiCanvas.height = Math.round(height * dpr);
+  confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const palette = ["#E85D04", "#141413", "#FAF8F4"];
+  const particles = Array.from({ length: 78 }, (_, idx) => {
+    const color = palette[idx % palette.length];
+    return {
+      x: width * (0.2 + Math.random() * 0.6),
+      y: height * (0.1 + Math.random() * 0.16),
+      vx: (Math.random() - 0.5) * 420,
+      vy: -190 - Math.random() * 240,
+      w: 6 + Math.random() * 6,
+      h: 4 + Math.random() * 6,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 10,
+      color,
+      hasStroke: color === "#FAF8F4",
+    };
+  });
+
+  const durationMs = 1900;
+  const start = performance.now();
+  let last = start;
+
+  function step(now) {
+    const elapsed = now - start;
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+
+    confettiCtx.clearRect(0, 0, width, height);
+    if (elapsed >= durationMs) {
+      confettiRafId = null;
+      return;
+    }
+
+    const alpha = elapsed > durationMs - 400
+      ? Math.max(0, (durationMs - elapsed) / 400)
+      : 1;
+
+    confettiCtx.save();
+    confettiCtx.globalAlpha = alpha;
+
+    for (const p of particles) {
+      p.vy += 680 * dt;
+      p.vx *= 0.992;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vRot * dt;
+
+      confettiCtx.save();
+      confettiCtx.translate(p.x, p.y);
+      confettiCtx.rotate(p.rot);
+      confettiCtx.fillStyle = p.color;
+      confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      if (p.hasStroke) {
+        confettiCtx.strokeStyle = "#B8B1A3";
+        confettiCtx.lineWidth = 0.75;
+        confettiCtx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
+      confettiCtx.restore();
+    }
+
+    confettiCtx.restore();
+    confettiRafId = requestAnimationFrame(step);
+  }
+
+  confettiRafId = requestAnimationFrame(step);
+  return true;
+}
+
+function applyGestureResult(result, nowMs) {
   gestureLabelEl.textContent = result.label;
 
   if (result.lockToggled) {
     updateLockUI(result.isLocked);
     flashSwipeCue(result.isLocked ? "GESTURES LOCKED" : "GESTURES UNLOCKED");
+  }
+
+  if (typeof result.zoom === "number" && Math.abs(result.zoom - currentZoom) > 0.001) {
+    applyZoom(result.zoom);
+  }
+
+  if (result.partyPopper) {
+    triggerPartyPopper(nowMs);
   }
 
   if (result.swipe === "next") {
@@ -446,11 +700,22 @@ function applyGestureResult(result) {
     laserDotEl.hidden = true;
   }
 
+  // Highlighter stroke on slide (V sign)
+  if (result.highlight && !result.isLocked) {
+    addHighlightPoint(result.highlight, nowMs);
+  } else {
+    activeHighlightStroke = null;
+  }
+
   // Camera dock border & status dot
   const isActive =
     result.fistProgress > 0 ||
+    result.thumbsUpProgress > 0 ||
+    result.partyPopper ||
+    result.isZooming ||
     result.swipe !== null ||
     result.posture === "POINT" ||
+    result.posture === "HIGHLIGHT" ||
     result.isLocked;
   cameraDockEl.classList.toggle("is-accent", isActive);
   statusDotEl.dataset.state = result.isLocked
@@ -459,10 +724,12 @@ function applyGestureResult(result) {
       ? "active"
       : "ready";
 
-  // Bottom progress bar: fist hold takes priority, otherwise show swipe cooldown
+  // Bottom progress bar: fist hold or thumbs-up hold takes priority, else swipe cooldown
   const barPct = result.fistProgress > 0
     ? result.fistProgress * 100
-    : result.cooldownProgress * 100;
+    : result.thumbsUpProgress > 0
+      ? result.thumbsUpProgress * 100
+      : result.cooldownProgress * 100;
   progressBarEl.style.width = `${barPct.toFixed(1)}%`;
 }
 
@@ -477,7 +744,7 @@ function trackingLoop() {
       const hands = detection?.landmarks || [];
       const result = gestureEngine.update(hands, now);
       drawMirroredLandmarks(hands, result);
-      applyGestureResult(result);
+      applyGestureResult(result, now);
     } catch (err) {
       console.error("Inference error:", err);
     }
@@ -564,6 +831,8 @@ pdfInputEl.addEventListener("change", (e) => {
 
 btnSample.addEventListener("click", () => loadSampleDeck());
 
+btnResetZoom.addEventListener("click", () => resetZoom(true));
+
 btnPrev.addEventListener("click", () => prevSlide(false));
 btnNext.addEventListener("click", () => nextSlide(false));
 
@@ -622,6 +891,9 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "l" || e.key === "L") {
     e.preventDefault();
     btnLock.click();
+  } else if (e.key === "0") {
+    e.preventDefault();
+    resetZoom(true);
   } else if (e.key === "Escape") {
     if (!gestureGuideEl.hidden) {
       btnCloseGuide.click();
