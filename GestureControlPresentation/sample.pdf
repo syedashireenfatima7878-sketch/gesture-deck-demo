@@ -1,0 +1,226 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [8 0 R 10 0 R 12 0 R 14 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+7 0 obj
+<< /Length 2115 >>
+stream
+q 0.980 0.973 0.957 rg 0.00 0.00 960.00 540.00 re f Q
+q 0.910 0.365 0.016 rg 56.00 493.00 24.00 3.00 re f Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 90.00 491.00 Td (SAMPLE DECK  /  OVERVIEW) Tj ET
+BT /F4 10 Tf 0.431 0.416 0.388 rg 868.00 491.00 Td (01 / 04) Tj ET
+q 0.839 0.816 0.769 RG 1.00 w 56.00 472.00 m 904.00 472.00 l S Q
+BT /F2 50 Tf 0.078 0.078 0.075 rg 56.00 388.00 Td (Gesture-Controlled) Tj ET
+BT /F2 50 Tf 0.910 0.365 0.016 rg 56.00 332.00 Td (Presentations.) Tj ET
+BT /F1 18 Tf 0.431 0.416 0.388 rg 56.00 286.00 Td (Navigate slides, aim a laser pointer, and lock gestures in real time) Tj ET
+BT /F1 18 Tf 0.431 0.416 0.388 rg 56.00 262.00 Td (using only your webcam -- zero servers, zero API keys.) Tj ET
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 56.00 84.00 268.00 120.00 re B Q
+q 0.910 0.365 0.016 rg 56.00 201.00 268.00 3.00 re f Q
+BT /F4 10 Tf 0.910 0.365 0.016 rg 74.00 174.00 Td (01 / VISION) Tj ET
+BT /F2 15 Tf 0.078 0.078 0.075 rg 74.00 144.00 Td (MediaPipe HandLandmarker) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 74.00 116.00 Td (Tracks 21 3D hand landmarks per frame) Tj ET
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 346.00 84.00 268.00 120.00 re B Q
+q 0.078 0.078 0.075 rg 346.00 201.00 268.00 3.00 re f Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 364.00 174.00 Td (02 / SLIDES) Tj ET
+BT /F2 15 Tf 0.078 0.078 0.075 rg 364.00 144.00 Td (PDF.js Vector Stage) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 364.00 116.00 Td (Renders any uploaded PDF in crisp HD) Tj ET
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 636.00 84.00 268.00 120.00 re B Q
+q 0.078 0.078 0.075 rg 636.00 201.00 268.00 3.00 re f Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 654.00 174.00 Td (03 / PRIVACY) Tj ET
+BT /F2 15 Tf 0.078 0.078 0.075 rg 654.00 144.00 Td (100% Client-Side) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 654.00 116.00 Td (Video frames never leave your browser) Tj ET
+q 0.839 0.816 0.769 RG 1.00 w 56.00 48.00 m 904.00 48.00 l S Q
+BT /F4 9 Tf 0.431 0.416 0.388 rg 56.00 26.00 Td (GESTURE DECK  //  LOCAL BROWSER DEMO) Tj ET
+BT /F4 9 Tf 0.431 0.416 0.388 rg 690.00 26.00 Td (SWIPE RIGHT-TO-LEFT FOR NEXT) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 4035 >>
+stream
+q 0.980 0.973 0.957 rg 0.00 0.00 960.00 540.00 re f Q
+q 0.910 0.365 0.016 rg 56.00 493.00 24.00 3.00 re f Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 90.00 491.00 Td (GESTURE VOCABULARY) Tj ET
+BT /F4 10 Tf 0.431 0.416 0.388 rg 868.00 491.00 Td (02 / 04) Tj ET
+q 0.839 0.816 0.769 RG 1.00 w 56.00 472.00 m 904.00 472.00 l S Q
+BT /F2 34 Tf 0.078 0.078 0.075 rg 56.00 418.00 Td (Three intentional hand controls.) Tj ET
+BT /F1 15 Tf 0.431 0.416 0.388 rg 56.00 388.00 Td (Camera preview is mirrored so gestures match your natural point of view.) Tj ET
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 56.00 84.00 268.00 270.00 re B Q
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 74.00 242.00 232.00 92.00 re B Q
+q 0.078 0.078 0.075 RG 2.20 w 166.00 276.00 m 166.00 298.00 l S Q
+q 0.078 0.078 0.075 RG 2.20 w 178.00 276.00 m 178.00 308.00 l S Q
+q 0.078 0.078 0.075 RG 2.20 w 190.00 276.00 m 190.00 312.00 l S Q
+q 0.078 0.078 0.075 RG 2.20 w 202.00 276.00 m 202.00 306.00 l S Q
+q 0.078 0.078 0.075 RG 2.20 w 214.00 276.00 m 214.00 296.00 l S Q
+q 0.078 0.078 0.075 rg 164.00 262.00 52.00 16.00 re f Q
+q 0.910 0.365 0.016 RG 2.20 w 246.00 298.00 m 134.00 298.00 l S Q
+q 0.910 0.365 0.016 RG 2.20 w 140.14 294.64 m 134.00 298.00 l 140.14 301.36 l S Q
+BT /F4 10 Tf 0.910 0.365 0.016 rg 74.00 216.00 Td (SWIPE  //  OPEN PALM) Tj ET
+BT /F2 16 Tf 0.078 0.078 0.075 rg 74.00 188.00 Td (Next & Previous Slide) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 74.00 158.00 Td (Open all fingers and swipe) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 74.00 138.00 Td (right-to-left for next slide,) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 74.00 118.00 Td (or left-to-right for previous.) Tj ET
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 346.00 84.00 268.00 270.00 re B Q
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 364.00 242.00 232.00 92.00 re B Q
+q 0.078 0.078 0.075 rg 462.00 262.00 36.00 20.00 re f Q
+q 0.078 0.078 0.075 RG 3.00 w 472.00 282.00 m 472.00 314.00 l S Q
+q 0.910 0.365 0.016 rg 522.00 310.00 m 522.00 314.42 518.42 318.00 514.00 318.00 c 509.58 318.00 506.00 314.42 506.00 310.00 c 506.00 305.58 509.58 302.00 514.00 302.00 c 518.42 302.00 522.00 305.58 522.00 310.00 c f Q
+q 0.910 0.365 0.016 RG 1.20 w 529.00 310.00 m 529.00 318.28 522.28 325.00 514.00 325.00 c 505.72 325.00 499.00 318.28 499.00 310.00 c 499.00 301.72 505.72 295.00 514.00 295.00 c 522.28 295.00 529.00 301.72 529.00 310.00 c S Q
+BT /F4 10 Tf 0.910 0.365 0.016 rg 364.00 216.00 Td (POINT  //  INDEX FINGER) Tj ET
+BT /F2 16 Tf 0.078 0.078 0.075 rg 364.00 188.00 Td (On-Screen Laser Pointer) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 364.00 158.00 Td (Extend only your index finger) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 364.00 138.00 Td (to project a smoothed orange) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 364.00 118.00 Td (pointer dot onto the slide.) Tj ET
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 636.00 84.00 268.00 270.00 re B Q
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 654.00 242.00 232.00 92.00 re B Q
+q 0.078 0.078 0.075 rg 748.00 266.00 44.00 34.00 re f Q
+q 0.980 0.973 0.957 RG 1.50 w 756.00 300.00 m 756.00 290.00 l S Q
+q 0.980 0.973 0.957 RG 1.50 w 770.00 300.00 m 770.00 290.00 l S Q
+q 0.980 0.973 0.957 RG 1.50 w 784.00 300.00 m 784.00 290.00 l S Q
+q 0.839 0.816 0.769 rg 678.00 251.00 184.00 5.00 re f Q
+q 0.910 0.365 0.016 rg 678.00 251.00 132.48 5.00 re f Q
+BT /F4 10 Tf 0.910 0.365 0.016 rg 654.00 216.00 Td (HOLD 1s  //  CLOSED FIST) Tj ET
+BT /F2 16 Tf 0.078 0.078 0.075 rg 654.00 188.00 Td (Lock & Unlock Gestures) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 654.00 158.00 Td (Close your hand into a fist) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 654.00 138.00 Td (for 1.0 second to pause or) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 654.00 118.00 Td (resume all gesture controls.) Tj ET
+q 0.839 0.816 0.769 RG 1.00 w 56.00 48.00 m 904.00 48.00 l S Q
+BT /F4 9 Tf 0.431 0.416 0.388 rg 56.00 26.00 Td (GESTURE DECK  //  LOCAL BROWSER DEMO) Tj ET
+BT /F4 9 Tf 0.431 0.416 0.388 rg 690.00 26.00 Td (POINT WITH INDEX TO TEST LASER) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Length 3544 >>
+stream
+q 0.980 0.973 0.957 rg 0.00 0.00 960.00 540.00 re f Q
+q 0.910 0.365 0.016 rg 56.00 493.00 24.00 3.00 re f Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 90.00 491.00 Td (RELIABILITY & GUARDRAILS) Tj ET
+BT /F4 10 Tf 0.431 0.416 0.388 rg 868.00 491.00 Td (03 / 04) Tj ET
+q 0.839 0.816 0.769 RG 1.00 w 56.00 472.00 m 904.00 472.00 l S Q
+BT /F2 34 Tf 0.078 0.078 0.075 rg 56.00 418.00 Td (Engineered against accidental triggers.) Tj ET
+BT /F1 15 Tf 0.431 0.416 0.388 rg 56.00 388.00 Td (Every gesture passes through geometric checks, velocity windows, and cooldown lockout.) Tj ET
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 56.00 250.00 188.00 92.00 re B Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 72.00 316.00 Td (STAGE 01) Tj ET
+BT /F2 15 Tf 0.078 0.078 0.075 rg 72.00 290.00 Td (Mirrored Input) Tj ET
+BT /F4 11 Tf 0.431 0.416 0.388 rg 72.00 268.00 Td (x' = 1 - x) Tj ET
+q 0.078 0.078 0.075 RG 1.60 w 248.00 296.00 m 272.00 296.00 l S Q
+q 0.078 0.078 0.075 RG 1.60 w 266.73 298.88 m 272.00 296.00 l 266.73 293.12 l S Q
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 276.00 250.00 188.00 92.00 re B Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 292.00 316.00 Td (STAGE 02) Tj ET
+BT /F2 15 Tf 0.078 0.078 0.075 rg 292.00 290.00 Td (21 Landmarks) Tj ET
+BT /F4 11 Tf 0.431 0.416 0.388 rg 292.00 268.00 Td (Scale-invariant) Tj ET
+q 0.078 0.078 0.075 RG 1.60 w 468.00 296.00 m 492.00 296.00 l S Q
+q 0.078 0.078 0.075 RG 1.60 w 486.73 298.88 m 492.00 296.00 l 486.73 293.12 l S Q
+q 0.949 0.937 0.910 rg 0.910 0.365 0.016 RG 1.50 w 496.00 250.00 188.00 92.00 re B Q
+BT /F4 10 Tf 0.910 0.365 0.016 rg 512.00 316.00 Td (STAGE 03) Tj ET
+BT /F2 15 Tf 0.078 0.078 0.075 rg 512.00 290.00 Td (Swipe Filter) Tj ET
+BT /F4 11 Tf 0.431 0.416 0.388 rg 512.00 268.00 Td (dx >= 18%, <380ms) Tj ET
+q 0.078 0.078 0.075 RG 1.60 w 688.00 296.00 m 712.00 296.00 l S Q
+q 0.078 0.078 0.075 RG 1.60 w 706.73 298.88 m 712.00 296.00 l 706.73 293.12 l S Q
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 716.00 250.00 188.00 92.00 re B Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 732.00 316.00 Td (STAGE 04) Tj ET
+BT /F2 15 Tf 0.078 0.078 0.075 rg 732.00 290.00 Td (Cooldown Gate) Tj ET
+BT /F4 11 Tf 0.431 0.416 0.388 rg 732.00 268.00 Td (950ms lockout) Tj ET
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 56.00 172.00 848.00 42.00 re B Q
+q 0.910 0.365 0.016 rg 56.00 172.00 4.00 42.00 re f Q
+BT /F2 13 Tf 0.078 0.078 0.075 rg 76.00 188.00 Td (Minimum Distance & Speed) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 286.00 188.00 Td (Requires >= 18% horizontal frame travel within 380ms so slow hand drifting is ignored.) Tj ET
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 56.00 122.00 848.00 42.00 re B Q
+q 0.910 0.365 0.016 rg 56.00 122.00 4.00 42.00 re f Q
+BT /F2 13 Tf 0.078 0.078 0.075 rg 76.00 138.00 Td (Horizontal Dominance) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 286.00 138.00 Td (Horizontal delta must exceed 1.6x vertical delta so lowering your hand never turns a slide.) Tj ET
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 56.00 72.00 848.00 42.00 re B Q
+q 0.910 0.365 0.016 rg 56.00 72.00 4.00 42.00 re f Q
+BT /F2 13 Tf 0.078 0.078 0.075 rg 76.00 88.00 Td (Return-Swing Immunity) Tj ET
+BT /F1 12 Tf 0.431 0.416 0.388 rg 286.00 88.00 Td (Clearing the motion buffer + 950ms cooldown blocks the return swing from firing Previous.) Tj ET
+q 0.839 0.816 0.769 RG 1.00 w 56.00 48.00 m 904.00 48.00 l S Q
+BT /F4 9 Tf 0.431 0.416 0.388 rg 56.00 26.00 Td (GESTURE DECK  //  LOCAL BROWSER DEMO) Tj ET
+BT /F4 9 Tf 0.431 0.416 0.388 rg 690.00 26.00 Td (HOLD FIST 1s TO LOCK / UNLOCK) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 11 0 R >>
+endobj
+13 0 obj
+<< /Length 2586 >>
+stream
+q 0.980 0.973 0.957 rg 0.00 0.00 960.00 540.00 re f Q
+q 0.910 0.365 0.016 rg 56.00 493.00 24.00 3.00 re f Q
+BT /F4 10 Tf 0.431 0.416 0.388 rg 90.00 491.00 Td (LIVE DEMO CONTROLS) Tj ET
+BT /F4 10 Tf 0.431 0.416 0.388 rg 868.00 491.00 Td (04 / 04) Tj ET
+q 0.839 0.816 0.769 RG 1.00 w 56.00 472.00 m 904.00 472.00 l S Q
+BT /F2 34 Tf 0.078 0.078 0.075 rg 56.00 418.00 Td (Ready for your own PDF deck.) Tj ET
+BT /F1 15 Tf 0.431 0.416 0.388 rg 56.00 388.00 Td (Switch seamlessly between hand gestures and keyboard shortcuts anytime.) Tj ET
+q 0.949 0.937 0.910 rg 0.839 0.816 0.769 RG 1.00 w 56.00 86.00 412.00 260.00 re B Q
+BT /F4 10 Tf 0.910 0.365 0.016 rg 80.00 314.00 Td (KEYBOARD FALLBACKS) Tj ET
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 80.00 252.00 152.00 30.00 re B Q
+BT /F4 11 Tf 0.078 0.078 0.075 rg 90.00 262.00 Td (Right / Down / Space) Tj ET
+BT /F1 13 Tf 0.431 0.416 0.388 rg 248.00 262.00 Td (Advance to next slide) Tj ET
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 80.00 206.00 152.00 30.00 re B Q
+BT /F4 11 Tf 0.078 0.078 0.075 rg 90.00 216.00 Td (Left / Up) Tj ET
+BT /F1 13 Tf 0.431 0.416 0.388 rg 248.00 216.00 Td (Return to previous slide) Tj ET
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 80.00 160.00 152.00 30.00 re B Q
+BT /F4 11 Tf 0.078 0.078 0.075 rg 90.00 170.00 Td (F) Tj ET
+BT /F1 13 Tf 0.431 0.416 0.388 rg 248.00 170.00 Td (Toggle fullscreen presentation) Tj ET
+q 0.980 0.973 0.957 rg 0.839 0.816 0.769 RG 1.00 w 80.00 114.00 152.00 30.00 re B Q
+BT /F4 11 Tf 0.078 0.078 0.075 rg 90.00 124.00 Td (L) Tj ET
+BT /F1 13 Tf 0.431 0.416 0.388 rg 248.00 124.00 Td (Manual gesture lock / unlock) Tj ET
+q 0.078 0.078 0.075 rg 0.078 0.078 0.075 RG 1.00 w 492.00 86.00 412.00 260.00 re B Q
+BT /F4 10 Tf 0.910 0.365 0.016 rg 516.00 314.00 Td (CLASSROOM CHECKLIST) Tj ET
+BT /F2 24 Tf 0.980 0.973 0.957 rg 516.00 276.00 Td (Present in 3 steps.) Tj ET
+BT /F1 14 Tf 0.980 0.973 0.957 rg 516.00 226.00 Td (1. Click 'Upload PDF' to load your class slides.) Tj ET
+BT /F1 14 Tf 0.980 0.973 0.957 rg 516.00 192.00 Td (2. Press 'F' to enter clean fullscreen mode.) Tj ET
+BT /F1 14 Tf 0.980 0.973 0.957 rg 516.00 158.00 Td (3. Swipe, point, or hold fist to control hands-free.) Tj ET
+q 0.910 0.365 0.016 rg 516.00 100.00 160.00 26.00 re f Q
+BT /F4 10 Tf 1.000 1.000 1.000 rg 532.00 109.00 Td (END OF SAMPLE DECK) Tj ET
+q 0.839 0.816 0.769 RG 1.00 w 56.00 48.00 m 904.00 48.00 l S Q
+BT /F4 9 Tf 0.431 0.416 0.388 rg 56.00 26.00 Td (GESTURE DECK  //  LOCAL BROWSER DEMO) Tj ET
+BT /F4 9 Tf 0.431 0.416 0.388 rg 690.00 26.00 Td (SWIPE LEFT-TO-RIGHT TO GO BACK) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 13 0 R >>
+endobj
+xref
+0 15
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000142 00000 n 
+0000000212 00000 n 
+0000000287 00000 n 
+0000000355 00000 n 
+0000000428 00000 n 
+0000002595 00000 n 
+0000002751 00000 n 
+0000006838 00000 n 
+0000006995 00000 n 
+0000010592 00000 n 
+0000010750 00000 n 
+0000013389 00000 n 
+trailer
+<< /Size 15 /Root 1 0 R >>
+startxref
+13547
+%%EOF
