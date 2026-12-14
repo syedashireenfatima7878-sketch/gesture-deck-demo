@@ -10,6 +10,10 @@ const MEDIAPIPE_WASM_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision
 const HAND_MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
+const MAX_DPR = 3;
+const MAX_CANVAS_DIM = 4096;
+
 // DOM references
 const appEl = document.getElementById("app");
 const deckNameEl = document.getElementById("deck-name");
@@ -31,6 +35,10 @@ const fullscreenLabelEl = document.getElementById("fullscreen-label");
 const btnFsExit = document.getElementById("btn-fs-exit");
 
 const stageAreaEl = document.getElementById("stage-area");
+const uploadNoticeEl = document.getElementById("upload-notice");
+const uploadNoticeTextEl = document.getElementById("upload-notice-text");
+const btnCloseNotice = document.getElementById("btn-close-notice");
+const dropOverlayEl = document.getElementById("drop-overlay");
 const slideFrameEl = document.getElementById("slide-frame");
 const slideZoomLayerEl = document.getElementById("slide-zoom-layer");
 const slideCanvas = document.getElementById("slide-canvas");
@@ -66,8 +74,14 @@ let pdfjsLib = null;
 let pdfDoc = null;
 let currentPage = 1;
 let totalPages = 0;
+let activeLoadingTask = null;
 let activeRenderTask = null;
+let activePreRenderTask = null;
+let preRenderRafId = null;
+let loadRequestId = 0;
 let renderQueueId = 0;
+let slideCache = new Map();
+let dragDepth = 0;
 let cueTimer = null;
 let resizeTimer = null;
 
@@ -102,6 +116,20 @@ function showStageMessage(msg) {
 
 function hideStageMessage() {
   stageStatusEl.hidden = true;
+}
+
+function showUploadNotice(msg) {
+  uploadNoticeTextEl.textContent = msg;
+  uploadNoticeEl.hidden = false;
+}
+
+function hideUploadNotice() {
+  uploadNoticeEl.hidden = true;
+  uploadNoticeTextEl.textContent = "";
+}
+
+function formatFileSizeMB(bytes) {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function flashSwipeCue(text) {
@@ -164,10 +192,22 @@ function updateNavUI() {
   dots.forEach((dot, idx) => {
     dot.setAttribute("aria-selected", String(idx + 1 === currentPage));
   });
+
+  const activeDot = dots[currentPage - 1];
+  if (activeDot) {
+    const left = activeDot.offsetLeft;
+    const right = left + activeDot.offsetWidth;
+    if (left < slideDotsEl.scrollLeft) {
+      slideDotsEl.scrollLeft = Math.max(0, left - 8);
+    } else if (right > slideDotsEl.scrollLeft + slideDotsEl.clientWidth) {
+      slideDotsEl.scrollLeft = right - slideDotsEl.clientWidth + 8;
+    }
+  }
 }
 
 function rebuildSlideDots() {
   slideDotsEl.innerHTML = "";
+  slideDotsEl.classList.toggle("is-dense", totalPages > 16);
   for (let i = 1; i <= totalPages; i++) {
     const dot = document.createElement("button");
     dot.type = "button";
@@ -191,36 +231,296 @@ async function ensurePdfJs() {
   return pdfjsLib;
 }
 
-async function loadPdfDocument(source, displayName, isSample = false) {
-  showStageMessage(`Loading ${displayName}...`);
-  try {
-    const lib = await ensurePdfJs();
-    if (activeRenderTask) {
+function clearSlideCache() {
+  for (const entry of slideCache.values()) {
+    if (entry?.canvas) {
+      entry.canvas.width = 0;
+      entry.canvas.height = 0;
+    }
+  }
+  slideCache.clear();
+}
+
+function pruneSlideCache() {
+  const keepCurrent = currentPage;
+  const keepNext = currentPage + 1;
+  for (const [pageNum, entry] of slideCache.entries()) {
+    if (pageNum !== keepCurrent && pageNum !== keepNext) {
+      if (entry?.canvas) {
+        entry.canvas.width = 0;
+        entry.canvas.height = 0;
+      }
+      slideCache.delete(pageNum);
+    }
+  }
+}
+
+function cancelActiveRenderTasks() {
+  if (preRenderRafId) {
+    cancelAnimationFrame(preRenderRafId);
+    preRenderRafId = null;
+  }
+  if (activeRenderTask) {
+    try {
       activeRenderTask.cancel();
+    } catch {
+      // Ignore cancel errors
+    }
+    activeRenderTask = null;
+  }
+  if (activePreRenderTask) {
+    try {
+      activePreRenderTask.cancel();
+    } catch {
+      // Ignore cancel errors
+    }
+    activePreRenderTask = null;
+  }
+}
+
+function describePdfError(err, displayName) {
+  const name = err?.name || "";
+  const msg = String(err?.message || "");
+  if (name === "PasswordException" || /password/i.test(msg)) {
+    return `"${displayName}" is password protected. Please remove the password and try again.`;
+  }
+  if (
+    name === "InvalidPDFException" ||
+    name === "FormatError" ||
+    name === "MissingPDFException" ||
+    /invalid pdf|corrupt|xref|header/i.test(msg)
+  ) {
+    return `Could not open "${displayName}". The file appears to be corrupted or is not a valid PDF.`;
+  }
+  if (!pdfjsLib) {
+    return "Could not load the PDF viewer engine. Check your network connection and try again.";
+  }
+  return `Could not open "${displayName}". Please try another PDF file.`;
+}
+
+function getStageContentBox() {
+  const cs = getComputedStyle(stageAreaEl);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const availW = Math.max(Math.floor(stageAreaEl.clientWidth - padX), 200);
+  const availH = Math.max(Math.floor(stageAreaEl.clientHeight - padY), 140);
+  const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+  return {
+    availW,
+    availH,
+    dpr,
+    stageKey: `${availW}x${availH}@${dpr.toFixed(2)}`,
+  };
+}
+
+function computeSlideMetrics(baseViewport) {
+  const rawW = Number(baseViewport?.width);
+  const rawH = Number(baseViewport?.height);
+  const safeW = Number.isFinite(rawW) && rawW > 0 ? rawW : 1600;
+  const safeH = Number.isFinite(rawH) && rawH > 0 ? rawH : 900;
+  const aspect = safeW / safeH;
+
+  const { availW, availH, dpr, stageKey } = getStageContentBox();
+  let cssW = availW;
+  let cssH = cssW / aspect;
+  if (cssH > availH) {
+    cssH = availH;
+    cssW = cssH * aspect;
+  }
+  cssW = Math.max(1, Math.floor(cssW));
+  cssH = Math.max(1, Math.floor(cssH));
+
+  let pixelW = Math.max(1, Math.round(cssW * dpr));
+  let pixelH = Math.max(1, Math.round(cssH * dpr));
+  const maxSide = Math.max(pixelW, pixelH);
+  if (maxSide > MAX_CANVAS_DIM) {
+    const clampScale = MAX_CANVAS_DIM / maxSide;
+    pixelW = Math.max(1, Math.round(pixelW * clampScale));
+    pixelH = Math.max(1, Math.round(pixelH * clampScale));
+  }
+
+  const scale = pixelW / safeW;
+  return { aspect, cssW, cssH, pixelW, pixelH, scale, stageKey };
+}
+
+function applySlideFrameSize(metrics) {
+  slideFrameEl.style.setProperty("--slide-aspect", metrics.aspect.toFixed(6));
+  slideFrameEl.style.width = `${metrics.cssW}px`;
+  slideFrameEl.style.height = `${metrics.cssH}px`;
+}
+
+async function renderPageToOffscreen(pageNum, doc, isPreRender) {
+  const page = await doc.getPage(pageNum);
+  const baseViewport = page.getViewport({ scale: 1 });
+  const metrics = computeSlideMetrics(baseViewport);
+  const viewport = page.getViewport({ scale: metrics.scale });
+
+  const offCanvas = document.createElement("canvas");
+  offCanvas.width = Math.max(1, Math.round(viewport.width));
+  offCanvas.height = Math.max(1, Math.round(viewport.height));
+  const offCtx = offCanvas.getContext("2d", { alpha: false });
+  offCtx.fillStyle = "#FFFFFF";
+  offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+
+  const task = page.render({
+    canvasContext: offCtx,
+    viewport,
+  });
+
+  if (isPreRender) {
+    activePreRenderTask = task;
+  } else {
+    activeRenderTask = task;
+  }
+
+  try {
+    await task.promise;
+  } catch (err) {
+    offCanvas.width = 0;
+    offCanvas.height = 0;
+    throw err;
+  } finally {
+    if (isPreRender && activePreRenderTask === task) {
+      activePreRenderTask = null;
+    } else if (!isPreRender && activeRenderTask === task) {
       activeRenderTask = null;
     }
+  }
+
+  return {
+    pageNum,
+    ...metrics,
+    canvas: offCanvas,
+  };
+}
+
+function paintEntryToSlideCanvas(entry, direction) {
+  applySlideFrameSize(entry);
+  if (slideCanvas.width !== entry.canvas.width || slideCanvas.height !== entry.canvas.height) {
+    slideCanvas.width = entry.canvas.width;
+    slideCanvas.height = entry.canvas.height;
+  }
+  slideCtx.drawImage(entry.canvas, 0, 0);
+
+  if (direction) {
+    slideCanvas.classList.remove("transition-next", "transition-prev");
+    void slideCanvas.offsetWidth;
+    slideCanvas.classList.add(direction === "next" ? "transition-next" : "transition-prev");
+  }
+}
+
+function schedulePreRenderNext(myRenderId) {
+  if (!pdfDoc || currentPage >= totalPages) return;
+  const nextPageNum = currentPage + 1;
+  const { stageKey } = getStageContentBox();
+  const cached = slideCache.get(nextPageNum);
+  if (cached && cached.stageKey === stageKey) {
+    return;
+  }
+
+  preRenderRafId = requestAnimationFrame(async () => {
+    preRenderRafId = null;
+    if (!pdfDoc || myRenderId !== renderQueueId) return;
+    const docRef = pdfDoc;
+    try {
+      const entry = await renderPageToOffscreen(nextPageNum, docRef, true);
+      if (myRenderId !== renderQueueId || pdfDoc !== docRef) {
+        entry.canvas.width = 0;
+        entry.canvas.height = 0;
+        return;
+      }
+      slideCache.set(nextPageNum, entry);
+      pruneSlideCache();
+    } catch (err) {
+      if (err?.name !== "RenderingCancelledException") {
+        console.warn(`Pre-render skipped for slide ${nextPageNum}:`, err);
+      }
+    }
+  });
+}
+
+async function loadPdfDocument(source, displayName, isSample = false) {
+  const myLoadId = ++loadRequestId;
+  if (activeLoadingTask) {
+    try {
+      await activeLoadingTask.destroy();
+    } catch {
+      // Ignore destroy errors on superseded load
+    }
+    activeLoadingTask = null;
+  }
+
+  hideUploadNotice();
+  showStageMessage("Loading slides...");
+
+  let newDoc = null;
+  try {
+    const lib = await ensurePdfJs();
+    if (myLoadId !== loadRequestId) return;
+
+    const loadingTask = lib.getDocument(source);
+    activeLoadingTask = loadingTask;
+    newDoc = await loadingTask.promise;
+    if (activeLoadingTask === loadingTask) {
+      activeLoadingTask = null;
+    }
+
+    if (myLoadId !== loadRequestId) {
+      await newDoc.destroy().catch(() => {});
+      return;
+    }
+
+    if (!newDoc.numPages || newDoc.numPages < 1) {
+      throw new Error("Invalid PDF: document has no pages.");
+    }
+
+    // Verify first page can be opened before replacing the active deck
+    await newDoc.getPage(1);
+    if (myLoadId !== loadRequestId) {
+      await newDoc.destroy().catch(() => {});
+      return;
+    }
+
+    cancelActiveRenderTasks();
+    renderQueueId++;
+    clearSlideCache();
+
     if (pdfDoc) {
-      await pdfDoc.destroy();
+      await pdfDoc.destroy().catch(() => {});
       pdfDoc = null;
     }
 
-    const loadingTask = lib.getDocument(source);
-    pdfDoc = await loadingTask.promise;
+    pdfDoc = newDoc;
+    newDoc = null;
     totalPages = pdfDoc.numPages;
     currentPage = 1;
     deckNameEl.textContent = displayName;
     deckNameEl.title = displayName;
     btnSample.hidden = isSample;
+    laserDotEl.hidden = true;
     clearHighlighterStrokes();
     resetZoom(false);
 
     rebuildSlideDots();
     updateNavUI();
     await renderCurrentSlide(null);
-    hideStageMessage();
+    if (myLoadId === loadRequestId) {
+      hideStageMessage();
+    }
   } catch (err) {
+    if (newDoc) {
+      await newDoc.destroy().catch(() => {});
+    }
+    if (myLoadId !== loadRequestId) return;
+
     console.error("Failed to load PDF:", err);
-    showStageMessage("Could not load PDF. Check the file or network connection and try again.");
+    const message = describePdfError(err, displayName);
+    if (pdfDoc) {
+      hideStageMessage();
+      showUploadNotice(message);
+    } else {
+      showStageMessage(message);
+    }
   }
 }
 
@@ -230,60 +530,74 @@ async function loadSampleDeck() {
 
 async function loadUploadedFile(file) {
   if (!file) return;
-  const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+  const displayName = file.name || "presentation.pdf";
+  const lowerName = displayName.toLowerCase();
+  const isPdf =
+    lowerName.endsWith(".pdf") ||
+    file.type === "application/pdf" ||
+    file.type === "application/x-pdf";
+
   if (!isPdf) {
-    flashSwipeCue("PDF FILES ONLY");
+    showUploadNotice("Please export your presentation as PDF first.");
     return;
   }
-  const buffer = await file.arrayBuffer();
-  await loadPdfDocument({ data: new Uint8Array(buffer) }, file.name, false);
+
+  if (file.size === 0) {
+    showUploadNotice(`Could not open "${displayName}". The file is empty or corrupted.`);
+    return;
+  }
+
+  if (file.size > MAX_PDF_BYTES) {
+    showUploadNotice(
+      `"${displayName}" is too large (${formatFileSizeMB(file.size)}). Maximum allowed size is 50 MB.`
+    );
+    return;
+  }
+
+  try {
+    const buffer = await file.arrayBuffer();
+    await loadPdfDocument({ data: new Uint8Array(buffer) }, displayName, false);
+  } catch (err) {
+    console.error("Failed to read uploaded file:", err);
+    showUploadNotice(`Could not read "${displayName}". Please try another PDF file.`);
+  }
 }
 
 async function renderCurrentSlide(direction) {
   if (!pdfDoc) return;
   const myRenderId = ++renderQueueId;
+  const docRef = pdfDoc;
+  const targetPage = currentPage;
 
   try {
-    if (activeRenderTask) {
-      activeRenderTask.cancel();
-      activeRenderTask = null;
+    cancelActiveRenderTasks();
+
+    const { stageKey } = getStageContentBox();
+    const cached = slideCache.get(targetPage);
+    if (cached && cached.stageKey === stageKey) {
+      paintEntryToSlideCanvas(cached, direction);
+      pruneSlideCache();
+      schedulePreRenderNext(myRenderId);
+      return;
     }
 
-    const page = await pdfDoc.getPage(currentPage);
-    if (myRenderId !== renderQueueId) return;
-
-    const baseViewport = page.getViewport({ scale: 1 });
-    const aspect = baseViewport.width / baseViewport.height;
-    slideFrameEl.style.setProperty("--slide-aspect", aspect.toFixed(6));
-
-    // Measure stage box after setting aspect ratio
-    const frameRect = slideFrameEl.getBoundingClientRect();
-    const cssWidth = Math.max(frameRect.width, 320);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    const scale = (cssWidth * dpr) / baseViewport.width;
-    const viewport = page.getViewport({ scale });
-
-    slideCanvas.width = Math.round(viewport.width);
-    slideCanvas.height = Math.round(viewport.height);
-
-    if (direction) {
-      slideCanvas.classList.remove("transition-next", "transition-prev");
-      void slideCanvas.offsetWidth;
-      slideCanvas.classList.add(direction === "next" ? "transition-next" : "transition-prev");
+    const entry = await renderPageToOffscreen(targetPage, docRef, false);
+    if (myRenderId !== renderQueueId || pdfDoc !== docRef || currentPage !== targetPage) {
+      entry.canvas.width = 0;
+      entry.canvas.height = 0;
+      return;
     }
 
-    const task = page.render({
-      canvasContext: slideCtx,
-      viewport,
-    });
-    activeRenderTask = task;
-    await task.promise;
-    if (activeRenderTask === task) {
-      activeRenderTask = null;
-    }
+    slideCache.set(targetPage, entry);
+    paintEntryToSlideCanvas(entry, direction);
+    pruneSlideCache();
+    schedulePreRenderNext(myRenderId);
   } catch (err) {
     if (err?.name !== "RenderingCancelledException") {
       console.error("Slide render error:", err);
+      if (myRenderId === renderQueueId && pdfDoc === docRef) {
+        showUploadNotice(`Could not render slide ${targetPage}.`);
+      }
     }
   }
 }
@@ -830,6 +1144,7 @@ pdfInputEl.addEventListener("change", (e) => {
 });
 
 btnSample.addEventListener("click", () => loadSampleDeck());
+btnCloseNotice.addEventListener("click", hideUploadNotice);
 
 btnResetZoom.addEventListener("click", () => resetZoom(true));
 
@@ -904,25 +1219,53 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Drag & drop PDF onto presentation stage
-["dragenter", "dragover"].forEach((evt) => {
-  stageAreaEl.addEventListener(evt, (e) => {
-    e.preventDefault();
-    stageAreaEl.classList.add("is-dragover");
-  });
+// Drag & drop PDF anywhere on the page
+function hasDraggedFiles(e) {
+  return Array.from(e.dataTransfer?.types || []).includes("Files");
+}
+
+function hideDropOverlay() {
+  dragDepth = 0;
+  dropOverlayEl.hidden = true;
+}
+
+window.addEventListener("dragenter", (e) => {
+  if (!hasDraggedFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  dropOverlayEl.hidden = false;
 });
 
-["dragleave", "drop"].forEach((evt) => {
-  stageAreaEl.addEventListener(evt, (e) => {
-    e.preventDefault();
-    stageAreaEl.classList.remove("is-dragover");
-  });
+window.addEventListener("dragover", (e) => {
+  if (!hasDraggedFiles(e)) return;
+  e.preventDefault();
+  if (e.dataTransfer) {
+    e.dataTransfer.dropEffect = "copy";
+  }
+  dropOverlayEl.hidden = false;
 });
 
-stageAreaEl.addEventListener("drop", (e) => {
+window.addEventListener("dragleave", (e) => {
+  if (dragDepth > 0) dragDepth--;
+  if (dragDepth === 0 || e.relatedTarget === null) {
+    hideDropOverlay();
+  }
+});
+
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  hideDropOverlay();
   const file = e.dataTransfer?.files?.[0];
   if (file) loadUploadedFile(file);
 });
+
+window.addEventListener("dragend", hideDropOverlay);
+
+const stageResizeObserver = new ResizeObserver(() => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => renderCurrentSlide(null), 80);
+});
+stageResizeObserver.observe(stageAreaEl);
 
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);

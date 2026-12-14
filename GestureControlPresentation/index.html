@@ -21,13 +21,16 @@
       </div>
 
       <div class="topbar-right">
-        <input id="pdf-input" type="file" accept="application/pdf,.pdf" hidden>
-        <button id="btn-upload" class="btn btn-secondary" type="button">
-          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M8 10.5V2.5M8 2.5L4.75 5.75M8 2.5L11.25 5.75M2.5 11.5v1.25c0 .41.34.75.75.75h9.5c.41 0 .75-.34.75-.75V11.5"/>
-          </svg>
-          <span>Upload PDF</span>
-        </button>
+        <div class="upload-control">
+          <input id="pdf-input" type="file" accept="application/pdf,.pdf" hidden>
+          <button id="btn-upload" class="btn btn-secondary" type="button">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M8 10.5V2.5M8 2.5L4.75 5.75M8 2.5L11.25 5.75M2.5 11.5v1.25c0 .41.34.75.75.75h9.5c.41 0 .75-.34.75-.75V11.5"/>
+            </svg>
+            <span>Upload PDF</span>
+          </button>
+          <span class="privacy-note">Your file never leaves your browser</span>
+        </div>
 
         <button id="btn-sample" class="btn btn-ghost" type="button" hidden>
           <span>Sample Deck</span>
@@ -110,6 +113,15 @@
 
     <!-- Main Presentation Stage -->
     <main id="stage-area" class="stage-area" tabindex="-1">
+      <div id="upload-notice" class="upload-notice" role="alert" hidden>
+        <span id="upload-notice-text" class="upload-notice-text"></span>
+        <button id="btn-close-notice" class="icon-btn" type="button" aria-label="Dismiss message">
+          <svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M4 4l8 8M12 4l-8 8"/>
+          </svg>
+        </button>
+      </div>
+
       <div id="slide-frame" class="slide-frame" aria-live="polite">
         <div id="slide-zoom-layer" class="slide-zoom-layer">
           <canvas id="slide-canvas" class="slide-canvas"></canvas>
@@ -188,6 +200,9 @@
         </div>
       </div>
     </section>
+    <div id="drop-overlay" class="drop-overlay" hidden aria-hidden="true">
+      <div class="drop-overlay-box">Drop PDF anywhere to load presentation</div>
+    </div>
   </div>
 
   <script type="module" src="./app.js"></script>
